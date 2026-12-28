@@ -1,4 +1,4 @@
-# VPN Multi-Proxy System v1.0
+# Multi-Proxy VPN System
 
 Portable VPN system with automatic security monitoring and multiple SOCKS5 proxies.
 
@@ -15,119 +15,57 @@ VPN-Setup/
 ├── testing/             # Unit tests
 ├── debugging/            # Debug scripts
 ├── deployment/            # Security monitor scripts
-├── multi-vpn-proxy.sh   # Main VPN proxy script
+├── docker/                # Docker mode (WARP+Proton) - NEW
+│   ├── Dockerfile
+│   ├── docker-compose.yml
+│   ├── entrypoint.sh
+│   ├── warp.sh
+│   ├── proton.sh
+│   ├── gen-compose.sh
+│   └── make-warp.sh
 └── setup.sh             # Installation script
 ```
 
 ## Quick Start
 
-1. **Prepare files:**
+### For Bash Mode (Legacy)
 ```bash
-# Add your ProtonVPN credentials to ovpn/ directory
-# Each credentials file = 2 VPN connections (ProtonVPN limit)
+# Prepare files:
 cp ~/Downloads/*.ovpn ovpn/
 echo "your_username" > ovpn/credentials.txt
 echo "your_password" >> ovpn/credentials.txt
-```
 
-2. **Run setup:**
-```bash
+# Run setup
 cd VPN-Setup
 sudo ./setup.sh full
 ```
 
-3. **Start system:**
+### For Docker Mode (v2 - WARP+Proton)
 ```bash
-sudo /usr/local/bin/multi-vpn-proxy.sh start
-```
-
-## Adding New VPNs
-
-Simply add more files to the `ovpn/` directory:
-
-```bash
-# Add more .ovpn files
-cp ~/Downloads/*.ovpn ovpn/
-
-# Add more credentials (if needed)
-cp your_credentials ovpn/credentials-4.txt
-
-# Re-run setup
+# 1. Install dependencies
 sudo ./setup.sh full
+
+# 2. Generate WARP configs (one Cloudflare WARP account per slot)
+#    Creates warp/ directory with wg1.conf..wg12.conf
+./make-warp.sh 12  # Creates warp/ directory with wg1.conf..wg12.conf
+
+# 3. Start the system
+sudo docker compose -f docker/docker-compose.yml up -d
+
+# 4. Check status
+sudo docker compose -f docker/docker-compose.yml ps
 ```
-
-The system automatically:
-- Discovers all .ovpn files
-- Assigns credentials by pairs (every 2 VPNs = 1 credentials file)
-- Creates users and routing tables
-
-## Commands
-
-```bash
-# Main system
-sudo /usr/local/bin/multi-vpn-proxy.sh start    # Start all VPNs
-sudo /usr/local/bin/multi-vpn-proxy.sh stop     # Stop all VPNs
-sudo /usr/local/bin/multi-vpn-proxy.sh status   # Check status
-sudo /usr/local/bin/multi-vpn-proxy.sh test     # Test connections
-
-# Debugging
-sudo /usr/local/bin/vpn-debug.sh status         # Debug status
-sudo /usr/local/bin/vpn-debug.sh test           # Test proxies
-
-# Security monitor
-sudo /usr/local/bin/vpn-monitor-control.sh status   # Monitor status
-sudo /usr/local/bin/vpn-security-monitor.sh start    # Start monitor
-
-# Run tests
-sudo /usr/local/bin/vpn-unit-test.sh
-```
-
-## How It Works
-
-Each VPN gets:
-- Unique port (1080, 1081, 1082, etc.)
-- Unique routing table (100, 101, 102, etc.)
-- Unique tun device (tun0, tun1, tun2, etc.)
-- Unique user (vpnuser100, vpnuser101, etc.)
-
-Traffic is routed through policy routing:
-- Each proxy user (vpnuserXXX) has its own routing table
-- Traffic from each SOCKS5 proxy goes through its own VPN
 
 ## Features
 
-- ✅ Auto-discovery of VPN configurations
-- ✅ Dynamic port and routing assignment
-- ✅ Automatic credentials integration
-- ✅ Security monitoring
-- ✅ Multiple account support (2 connections per account)
-- ✅ Portable across Linux distributions
-- ✅ SOCKS5 proxy for each VPN
-
-## Testing
-
-```bash
-# Test all proxies
-for p in 1080 1081 1082 1083 1084 1085; do
-    echo -n "Puerto $p: "
-    curl -s --socks5 127.0.0.1:$p https://ifconfig.me
-done
-```
+- **WARP+Proton mode**: Each VPN runs in its own network namespace with full isolation
+- **Self-healing**: Docker restart policies + healthchecks
+- **Zero host network impact**: No iptables/ip rules on host
+- **Free**: Uses ProtonVPN free accounts + Cloudflare WARP
+- **Scalable**: Add more slots with `./make-warp.sh N PORT`
 
 ## Troubleshooting
 
-If VPNs don't connect properly:
-```bash
-# Check routing rules
-ip rule list | grep uidrange
-
-# Check interfaces
-ip addr show | grep tun
-
-# Restart with clean state
-sudo /usr/local/bin/multi-vpn-proxy.sh restart
-```
-
-## Credits
-
-Based on ProtonVPN and OpenVPN.
+- If containers fail to start: check `docker compose logs`
+- If proxy unreachable: verify WARP interface is up and OpenVPN tunnel established
+- If network issues: check `/var/log/protonvpn/` for logs

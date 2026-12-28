@@ -1,10 +1,11 @@
 #!/bin/bash
 
 # Configuración
-VPN_DIR="/usr/local/bin/ovpn"
+export PATH="/usr/sbin:/usr/bin:/sbin:/bin:$PATH"
+VPN_DIR="/home/goldentiger/infrastructure-worklab/networks/projects/Multi-proxy-vpn/credentials"
 LOG_DIR="/var/log/protonvpn"
 RUN_DIR="/var/run"
-CONFIG_FILE="/usr/local/bin/ovpn/vpn-config.conf"
+CONFIG_FILE="/home/goldentiger/infrastructure-worklab/networks/projects/Multi-proxy-vpn/credentials/vpn-config.conf"
 
 # Colores
 GREEN='\033[0;32m'
@@ -35,86 +36,31 @@ discover_vpn_servers() {
         exit 1
     fi
     
-    # Hardcoded servers - agregar nuevos aquí
-    # Formato: NOMBRE:PUERTO:TABLA:TUN:ARCHIVO
+    # Hardcoded 10 servers only (split credentials -> 10 separate ovpn files)
+    # Format: NOMBRE:PUERTO:TABLA:TUN:ARCHIVO
+    local servers=(
+        "usa1:1080:100:tun0:ca-free-10.protonvpn.udp.ovpn"
+        "usa2:1081:101:tun1:ca-free-16.protonvpn.udp.ovpn"
+        "usa3:1082:102:tun2:ca-free-17.protonvpn.udp.ovpn"
+        "usa4:1083:103:tun3:ca-free-18.protonvpn.udp.ovpn"
+        "usa5:1084:104:tun4:ca-free-2.protonvpn.udp.ovpn"
+        "usa6:1085:105:tun5:ca-free-35.protonvpn.udp.ovpn"
+        "usa7:1086:106:tun6:jp-free-8.protonvpn.udp.ovpn"
+        "usa8:1087:107:tun7:mx-free-13.protonvpn.udp.ovpn"
+        "usa9:1088:108:tun8:mx-free-1.protonvpn.udp.ovpn"
+        "usa10:1089:109:tun9:mx-free-5.protonvpn.udp.ovpn"
+    )
+
+    for entry in "${servers[@]}"; do
+        IFS=':' read -r name port table tun ovpn <<< "${entry}"
+        local ovpn_path="${VPN_DIR}/${ovpn}"
+        if [ -f "${ovpn_path}" ]; then
+            VPN_SERVERS["${name}"]="${port}:${table}:${tun}:${ovpn}::"
+            VPN_ORDER+=("${name}")
+        fi
+    done
     
-    # Buscar archivos disponibles
-    local AVAILABLE_OVPN=$(ls -1 "${VPN_DIR}"/*.ovpn 2>/dev/null)
-    
-    # Servers hardcoded
-    #usa -> us-free-67
-    if [ -f "${VPN_DIR}/us-free-67.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["usa"]="1080:100:tun0:us-free-67.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("usa")
-    fi
-    
-    #netherlands -> nl-free-244
-    if [ -f "${VPN_DIR}/nl-free-244.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["netherlands"]="1081:101:tun1:nl-free-244.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("netherlands")
-    fi
-    
-    #switzerland -> ch-free-9
-    if [ -f "${VPN_DIR}/ch-free-9.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["switzerland"]="1082:102:tun2:ch-free-9.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("switzerland")
-    fi
-    
-    #mexico -> mx-free-8
-    if [ -f "${VPN_DIR}/mx-free-8.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["mexico"]="1083:103:tun3:mx-free-8.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("mexico")
-    fi
-    
-    #japan -> jp-free-3
-    if [ -f "${VPN_DIR}/jp-free-3.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["japan"]="1084:104:tun4:jp-free-3.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("japan")
-    fi
-    
-    #canada -> ca-free-14
-    if [ -f "${VPN_DIR}/ca-free-14.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["canada"]="1085:105:tun5:ca-free-14.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("canada")
-    fi
-    
-    # NUEVO: us-free-24
-    if [ -f "${VPN_DIR}/us-free-24.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["us2"]="1086:106:tun6:us-free-24.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("us2")
-    fi
-    
-    # NUEVO: us-free-26
-    if [ -f "${VPN_DIR}/us-free-26.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["us3"]="1087:107:tun7:us-free-26.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("us3")
-    fi
-    
-    # NUEVO: us-free-85 (credentials-5.txt)
-    if [ -f "${VPN_DIR}/us-free-85.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["us4"]="1088:108:tun8:us-free-85.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("us4")
-    fi
-    
-    # NUEVO: mx-free-2 (credentials-5.txt)
-    if [ -f "${VPN_DIR}/mx-free-2.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["mx2"]="1089:109:tun9:mx-free-2.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("mx2")
-    fi
-    
-    # NUEVO: us-free-1 (credentials-6.txt)
-    if [ -f "${VPN_DIR}/us-free-1.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["us5"]="1090:110:tun10:us-free-1.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("us5")
-    fi
-    
-    # NUEVO: nl-free-209 (credentials-6.txt)
-    if [ -f "${VPN_DIR}/nl-free-209.protonvpn.udp.ovpn" ]; then
-        VPN_SERVERS["nl2"]="1091:111:tun11:nl-free-209.protonvpn.udp.ovpn::"
-        VPN_ORDER+=("nl2")
-    fi
-    
-    echo -e "${GREEN}Descubiertos ${#VPN_ORDER[@]} servidores VPN${NC}"
+    echo -e "${GREEN}Descubiertos ${#VPN_ORDER[@]} servidores VPN (hardcoded 10 con credenciales separadas)${NC}"
     for vpn in "${VPN_ORDER[@]}"; do
         echo "  - $vpn: ${VPN_SERVERS[$vpn]}"
     done
@@ -239,15 +185,14 @@ setup_vpn_proxy() {
         local TEMP_OVPN="/tmp/${VPN_NAME}.ovpn"
         
         # Leer qué archivo de credenciales usa este OVPN
-        local CREDS_FILE=$(grep "^auth-user-pass" "${VPN_DIR}/${OVPN_FILE}" | awk '{print $3}')
+        local CREDS_FILE=$(grep "^auth-user-pass" "${VPN_DIR}/${OVPN_FILE}" | awk '{print $2}')
         if [ -z "${CREDS_FILE}" ]; then
             CREDS_FILE="${VPN_DIR}/credentials.txt"
         fi
         
         # Copiar archivo OVPN y credenciales a /tmp
+        rm -f "${TEMP_OVPN}" "/tmp/${CREDS_NAME}" 2>/dev/null || true
         cp "${VPN_DIR}/${OVPN_FILE}" "${TEMP_OVPN}"
-        # Copiar con el nombre original (credentials-2.txt, credentials-3.txt, etc.)
-        local CREDS_NAME=$(basename "${CREDS_FILE}")
         cp "${CREDS_FILE}" "/tmp/${CREDS_NAME}"
         
         # El archivo ya tiene la ruta absoluta - no tocamos auth-user-pass
@@ -259,7 +204,7 @@ setup_vpn_proxy() {
         echo "pull-filter ignore \"dhcp-option DNS\"" >> "${TEMP_OVPN}"
         
         # Iniciar OpenVPN
-        openvpn --config "${TEMP_OVPN}" \
+        /usr/sbin/openvpn --config "${TEMP_OVPN}" \
                 --daemon \
                 --writepid "${RUN_DIR}/openvpn-${VPN_NAME}.pid" \
                 --log "${LOG_DIR}/${VPN_NAME}-openvpn.log" \
@@ -334,7 +279,9 @@ setup_vpn_proxy() {
     
     # Iniciar proxy
     echo -e "${GREEN}[${VPN_NAME}]${NC} Iniciando proxy en puerto ${PROXY_PORT}..."
-    su -s /bin/bash "vpnuser${ROUTE_TABLE}" -c "microsocks -i 127.0.0.1 -p ${PROXY_PORT}" &
+    local VPN_UID_VAL=$(id -u "vpnuser${ROUTE_TABLE}" 2>/dev/null || echo ${PROXY_UID})
+    local VPN_GID_VAL=$(id -g "vpnuser${ROUTE_TABLE}" 2>/dev/null || echo ${VPN_UID_VAL})
+    setpriv --reuid=${VPN_UID_VAL} --regid=${VPN_GID_VAL} --clear-groups microsocks -i 127.0.0.1 -p ${PROXY_PORT} &
     echo $! > "${RUN_DIR}/microsocks-${VPN_NAME}.pid"
     
     # Esperar proxy
@@ -360,30 +307,12 @@ configure_routing_v3() {
     
     echo -e "${YELLOW}[${VPN_NAME}]${NC} Configurando routing..."
     
-    # Limpiar y recrear rt_tables para evitar conflictos
-    for num in 100 101 102 103 104 105 106 107 108 109 110 111; do
-        sed -i "/^${num} /d" /etc/iproute2/rt_tables 2>/dev/null || true
-    done
+    # Limpiar solo la entrada de esta tabla de rt_tables
+    sed -i "/^${ROUTE_TABLE} /d" /etc/iproute2/rt_tables 2>/dev/null || true
     
-    # Agregar las tablas con los nombres correctos
-    if ! grep -q "^100 usa" /etc/iproute2/rt_tables 2>/dev/null; then
-        echo "100 usa" >> /etc/iproute2/rt_tables
-    fi
-    if ! grep -q "^101 netherlands" /etc/iproute2/rt_tables 2>/dev/null; then
-        echo "101 netherlands" >> /etc/iproute2/rt_tables
-    fi
-    if ! grep -q "^102 switzerland" /etc/iproute2/rt_tables 2>/dev/null; then
-        echo "102 switzerland" >> /etc/iproute2/rt_tables
-    fi
-    if ! grep -q "^103 mexico" /etc/iproute2/rt_tables 2>/dev/null; then
-        echo "103 mexico" >> /etc/iproute2/rt_tables
-    fi
-    if ! grep -q "^104 japan" /etc/iproute2/rt_tables 2>/dev/null; then
-        echo "104 japan" >> /etc/iproute2/rt_tables
-    fi
-    if ! grep -q "^105 canada" /etc/iproute2/rt_tables 2>/dev/null; then
-        echo "105 canada" >> /etc/iproute2/rt_tables
-    fi
+    # Agregar tabla dinámicamente usando el nombre real del VPN
+    echo -e "${YELLOW}[${VPN_NAME}]${NC} Registrando tabla ${ROUTE_TABLE} ${VPN_NAME} en rt_tables"
+    echo "${ROUTE_TABLE} ${VPN_NAME}" >> /etc/iproute2/rt_tables
     
     # No hacer flush de tabla para evitar perder rutas de otras VPNs
     
@@ -553,11 +482,11 @@ case "$1" in
             
             # Verificar que la regla se creó correctamente
             sleep 2
-            CREATED_RULE=$(ip rule list | grep "uidrange ${PROXY_UID}-${PROXY_UID}" | grep -o "lookup ${VPN_NAME}" || echo "")
+            CREATED_RULE=$(ip rule list | grep "uidrange ${PROXY_UID}-${PROXY_UID}" || echo "")
             if [ -z "${CREATED_RULE}" ]; then
                 echo -e "${RED}[ERROR]${NC} Regla NO creada para ${VPN_NAME}!"
             else
-                echo -e "${GREEN}[OK]${NC} Regla verificada: uid ${PROXY_UID} -> ${VPN_NAME}"
+                echo -e "${GREEN}[OK]${NC} Regla verificada: uid ${PROXY_UID} -> tabla ${TABLE} (${VPN_NAME})"
             fi
             
             sleep 5

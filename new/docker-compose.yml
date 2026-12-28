@@ -1,0 +1,172 @@
+name: proxyfarm
+x-warp: &warp
+  build: .
+  image: slot:latest
+  command: warp.sh
+  restart: unless-stopped
+  cap_add: [NET_ADMIN]
+  sysctls:
+    net.ipv4.conf.all.src_valid_mark: 1
+  dns: [1.1.1.1]
+  mem_limit: 16m
+  healthcheck:
+    test: ["CMD-SHELL", "wg show wg0 latest-handshakes | awk '{if($$2>0)f=1}END{exit !f}'"]
+    interval: 20s
+    start_period: 15s
+x-proton: &proton
+  image: slot:latest
+  pull_policy: never
+  command: proton.sh
+  restart: unless-stopped
+  cap_add: [NET_ADMIN]
+  devices: [/dev/net/tun]
+  mem_limit: 32m
+  healthcheck:
+    test: ["CMD-SHELL", "curl -sf -m 8 -x socks5h://127.0.0.1:1080 https://ifconfig.me >/dev/null"]
+    interval: 60s
+    start_period: 40s
+services:
+  warp1:
+    <<: *warp
+    ports: ["127.0.0.1:1080:1080"]
+    volumes: ["./warp/wg1.conf:/cfg/wg.conf:ro"]
+  vpn1:
+    <<: *proton
+    network_mode: service:warp1
+    depends_on:
+      warp1: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot1.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth1.txt:/cfg/auth.txt:ro
+  warp2:
+    <<: *warp
+    ports: ["127.0.0.1:1081:1080"]
+    volumes: ["./warp/wg2.conf:/cfg/wg.conf:ro"]
+  vpn2:
+    <<: *proton
+    network_mode: service:warp2
+    depends_on:
+      warp2: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot2.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth2.txt:/cfg/auth.txt:ro
+  warp3:
+    <<: *warp
+    ports: ["127.0.0.1:1082:1080"]
+    volumes: ["./warp/wg3.conf:/cfg/wg.conf:ro"]
+  vpn3:
+    <<: *proton
+    network_mode: service:warp3
+    depends_on:
+      warp3: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot3.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth3.txt:/cfg/auth.txt:ro
+  warp4:
+    <<: *warp
+    ports: ["127.0.0.1:1083:1080"]
+    volumes: ["./warp/wg4.conf:/cfg/wg.conf:ro"]
+  vpn4:
+    <<: *proton
+    network_mode: service:warp4
+    depends_on:
+      warp4: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot4.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth4.txt:/cfg/auth.txt:ro
+  warp5:
+    <<: *warp
+    ports: ["127.0.0.1:1084:1080"]
+    volumes: ["./warp/wg5.conf:/cfg/wg.conf:ro"]
+  vpn5:
+    <<: *proton
+    network_mode: service:warp5
+    depends_on:
+      warp5: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot5.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth5.txt:/cfg/auth.txt:ro
+  warp6:
+    <<: *warp
+    ports: ["127.0.0.1:1085:1080"]
+    volumes: ["./warp/wg6.conf:/cfg/wg.conf:ro"]
+  vpn6:
+    <<: *proton
+    network_mode: service:warp6
+    depends_on:
+      warp6: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot6.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth6.txt:/cfg/auth.txt:ro
+  warp7:
+    <<: *warp
+    ports: ["127.0.0.1:1086:1080"]
+    volumes: ["./warp/wg7.conf:/cfg/wg.conf:ro"]
+  vpn7:
+    <<: *proton
+    network_mode: service:warp7
+    depends_on:
+      warp7: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot7.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth7.txt:/cfg/auth.txt:ro
+  warp8:
+    <<: *warp
+    ports: ["127.0.0.1:1087:1080"]
+    volumes: ["./warp/wg8.conf:/cfg/wg.conf:ro"]
+  vpn8:
+    <<: *proton
+    network_mode: service:warp8
+    depends_on:
+      warp8: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot8.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth8.txt:/cfg/auth.txt:ro
+  warp9:
+    <<: *warp
+    ports: ["127.0.0.1:1088:1080"]
+    volumes: ["./warp/wg9.conf:/cfg/wg.conf:ro"]
+  vpn9:
+    <<: *proton
+    network_mode: service:warp9
+    depends_on:
+      warp9: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot9.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth9.txt:/cfg/auth.txt:ro
+  warp10:
+    <<: *warp
+    ports: ["127.0.0.1:1089:1080"]
+    volumes: ["./warp/wg10.conf:/cfg/wg.conf:ro"]
+  vpn10:
+    <<: *proton
+    network_mode: service:warp10
+    depends_on:
+      warp10: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot10.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth10.txt:/cfg/auth.txt:ro
+  warp11:
+    <<: *warp
+    ports: ["127.0.0.1:1090:1080"]
+    volumes: ["./warp/wg11.conf:/cfg/wg.conf:ro"]
+  vpn11:
+    <<: *proton
+    network_mode: service:warp11
+    depends_on:
+      warp11: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot11.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth11.txt:/cfg/auth.txt:ro
+  warp12:
+    <<: *warp
+    ports: ["127.0.0.1:1091:1080"]
+    volumes: ["./warp/wg12.conf:/cfg/wg.conf:ro"]
+  vpn12:
+    <<: *proton
+    network_mode: service:warp12
+    depends_on:
+      warp12: {condition: service_healthy, restart: true}
+    volumes:
+      - ./proton/slot12.ovpn:/cfg/proton.ovpn:ro
+      - ./proton/auth12.txt:/cfg/auth.txt:ro
