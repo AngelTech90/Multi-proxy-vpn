@@ -257,6 +257,7 @@ setup_vpn_proxy() {
         echo "dev ${TUN_DEV}" >> "${TEMP_OVPN}"
         echo "route-nopull" >> "${TEMP_OVPN}"
         echo "pull-filter ignore \"dhcp-option DNS\"" >> "${TEMP_OVPN}"
+        echo "script-security 2" >> "${TEMP_OVPN}"
         
         # Iniciar OpenVPN
         openvpn --config "${TEMP_OVPN}" \
@@ -508,9 +509,32 @@ case "$1" in
         # LIMPIEZA TOTAL DE REGLAS VIEJAS - Forzar limpieza total
         echo -e "${YELLOW}[CLEANUP]${NC} Limpiando reglas de routing anteriores..."
         
-        # Matar todos los procesos
-        pkill -f openvpn 2>/dev/null || true
-        pkill -f microsocks 2>/dev/null || true
+        # Matar todos los procesos con SIGTERM primero (PID-based, graceful — --down scripts corren)
+        echo -e "${YELLOW}[CLEANUP]${NC} Deteniendo OpenVPN y microsocks con SIGTERM..."
+        for VPN_NAME in "${VPN_ORDER[@]}"; do
+            if [ -f "${RUN_DIR}/openvpn-${VPN_NAME}.pid" ]; then
+                OVPN_PID=$(cat "${RUN_DIR}/openvpn-${VPN_NAME}.pid" 2>/dev/null)
+                if [ -n "${OVPN_PID}" ] && kill -0 "${OVPN_PID}" 2>/dev/null; then
+                    kill -TERM "${OVPN_PID}" 2>/dev/null || true
+                    waited=0
+                    while kill -0 "${OVPN_PID}" 2>/dev/null && [ ${waited} -lt 10 ]; do
+                        sleep 1; waited=$((waited + 1))
+                    done
+                    if kill -0 "${OVPN_PID}" 2>/dev/null; then
+                        echo -e "${YELLOW}[CLEANUP]${NC} SigKILL para ${VPN_NAME} (PID ${OVPN_PID})"
+                        kill -KILL "${OVPN_PID}" 2>/dev/null || true
+                    fi
+                fi
+                rm -f "${RUN_DIR}/openvpn-${VPN_NAME}.pid"
+            fi
+            if [ -f "${RUN_DIR}/microsocks-${VPN_NAME}.pid" ]; then
+                kill -TERM $(cat "${RUN_DIR}/microsocks-${VPN_NAME}.pid" 2>/dev/null) 2>/dev/null || true
+                rm -f "${RUN_DIR}/microsocks-${VPN_NAME}.pid"
+            fi
+        done
+
+        # Backup DNS antes de modificar (para restaurar luego)
+        cp /etc/resolv.conf /tmp/vpn-resolv-backup.conf 2>/dev/null || true
         
         # Limpiar TODAS las reglas de uidrange existentes
         for uid in 3100 3101 3102 3103 3104 3105 3106 3107 3108 3109 3110 3111; do
@@ -538,6 +562,14 @@ case "$1" in
         REMAINING=$(ip rule list | grep -c uidrange || echo "0")
         echo -e "${YELLOW}[VERIFY]${NC} Reglas uidrange restantes: ${REMAINING}"
         sleep 3
+
+        # Pre-check: detectar reglas iptables mangle OUTPUT previas (conflictos con Docker/systemd)
+        EXISTING_MANGLE=$(iptables -t mangle -S OUTPUT 2>/dev/null | grep -c MARK || echo "0")
+        if [ ${EXISTING_MANGLE} -gt 0 ]; then
+            echo -e "${YELLOW}[WARN]${NC} Detectadas ${EXISTING_MANGLE} reglas MARK existentes en iptables mangle OUTPUT"
+            echo -e "${YELLOW}[WARN]${NC} Esto puede indicar conflictos con Docker/systemd/otro VPN"
+            echo -e "${YELLOW}[WARN]${NC} Las reglas de este sistema se añadirán sin limpiar las existentes"
+        fi
         
         # Mostrar orden de descubrimiento
         echo -e "${BLUE}[DISCOVERY]${NC} Orden de VPNs: ${VPN_ORDER[*]}"
@@ -608,7 +640,7 @@ case "$1" in
             cleanup_vpn "${VPN_NAME}" "${TABLE}" "${PORT}"
         done
 
-        # Last-resort sweep: only needed if any VPN had no PID file (pkill is targeted, not -f openvpn)
+        # Último recurso: solo si PID files faltan (graceful normalize_bad_ids es anterior)
         missing_pid=0
         for VPN_NAME in "${VPN_ORDER[@]}"; do
             if [ ! -f "${RUN_DIR}/openvpn-${VPN_NAME}.pid" ]; then
@@ -620,7 +652,20 @@ case "$1" in
             echo -e "${YELLOW}[WARN]${NC} Algunos PID files no encontrados — usando pkill como último recurso"
             pkill -f openvpn 2>/dev/null || true
         fi
-        pkill -f microsocks 2>/dev/null || true
+
+        # microsocks cleanup: PID-based friendly, pkill noexcept fallback
+        for VPN_NAME in "${VPN_ORDER[@]}"; do
+            if [ -f "${RUN_DIR}/microsocks-${VPN_NAME}.pid" ]; then
+                kill -TERM $(cat "${RUN_DIR}/microsocks-${VPN_NAME}.pid" 2>/dev/null) 2>/dev/null || true
+                rm -f "${RUN_DIR}/microsocks-${VPN_NAME}.pid"
+            fi
+        done
+
+        # Restore DNS desde backup guardado en start
+        if [ -f /tmp/vpn-resolv-backup.conf ]; then
+            cp /tmp/vpn-resolv-backup.conf /etc/resolv.conf
+            echo -e "${GREEN}[DNS]${NC} DNS restaurado desde backup"
+        fi
 
         rm -f "${CONFIG_FILE}"
         
